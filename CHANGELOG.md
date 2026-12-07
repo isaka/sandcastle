@@ -1,5 +1,27 @@
 # @ai-hero/sandcastle
 
+## 0.20.0
+
+### Minor Changes
+
+- 889783f: `timeouts.worktreeCreationMs` sets how long creating the worktree may take (default 30 seconds, as before). Creating a worktree checks out the whole source branch, which can take longer than 30 seconds on a slow disk or in a repo with large files, and until now the limit could not be raised. It also bounds the prune of stale worktrees that runs first. `run()`, `interactive()`, `createSandbox()` and `createWorktree()` all take it.
+
+### Patch Changes
+
+- c397720: `sandcastle init --issue-tracker beads` now pins bd 1.3.4 in the scaffolded Dockerfile or Containerfile, up from 1.3.2, and no longer installs `dpkg-dev` and `libicu72` or symlinks ICU 72 libraries as 74. bd's release binaries link only against libc, so the image never needed them. Upgrade the host's bd to 1.3.4 too: init warns when it differs.
+- fed4767: `bwrap()` no longer fails to run commands once another worktree of the same repo is removed (a sibling run finishing, say) with `bwrap: Can't find source path <repo>/.git/worktrees/<other>`. The read-only mounts that guard other worktrees' git files are now optional: `bwrap()` skips one whose path has gone, and every bind-mount provider drops one that is gone by the time the sandbox starts. The sandbox's own worktree's git files stay required. A custom bind-mount provider sees these as `optional: true` in `BindMountCreateOptions.mounts`.
+- c93a3ba: Bump the default Claude Code model from `claude-opus-4-8` to `claude-opus-5-5`. The new default applies to the `DEFAULT_MODEL` constant, the `claude-code` agent entry surfaced by `sandcastle init`, and the scaffolded templates (`blank`, `parallel-planner`, `parallel-planner-with-review`, and the `simple-loop` comment). Passing an explicit model to `claudeCode(...)` is unaffected.
+- ce85b0a: `sandcastle init` with `--sandbox bwrap` or `--sandbox seatbelt` now warns that the agent CLI is missing when the only copy on your PATH is one the sandbox won't run: under `/mnt` or `/run/WSL` (bwrap() on WSL2), in your home dir or one of its ancestors, or a symlink into one of those. Before, init said nothing and the first run failed inside the sandbox.
+- 0798d9d: `sandcastle init --image-name <name> --issue-tracker beads` now passes both the image name and the Beads `sandboxOptions` to every sandbox provider call in the main file. Before, the main file declared `sandboxOptions` but never used them, so no sandbox got the host's `.beads/`.
+- 4cbf344: `sandcastle init --issue-tracker beads` no longer says "bd isn't on your PATH" when the host's `bd` is on the PATH but `bd version` fails. It now says `bd version` failed, and shows what bd printed.
+- faddb21: A `run()` whose agent finished no longer rejects when git then fails to remove its worktree (for example, a worktree locked with `git worktree lock`). It resolves with its output, commits and session as usual, keeps the worktree, prints why, and sets `preservedWorktreePath`. A failed run in the same spot now rejects with its own error, carrying `preservedWorktreePath`.
+- 2f32193: `sandcastle init` and the docs now name Claude models by alias rather than by dated model ID, so they keep up with new Anthropic releases. For Claude Code, init writes `opus` (and the templates use `sonnet` and `haiku`). For Pi, init writes `anthropic/sonnet`, which Pi resolves to the newest Sonnet in its model catalog. GitHub Copilot CLI accepts no aliases, so init's Copilot default moves from `claude-sonnet-4.5`, which Copilot no longer serves, to `claude-sonnet-5.5`. Passing an explicit model is unaffected.
+- aa51115: `podman()` removes its container after Ctrl+C even when `podman rm` takes longer than 5 seconds, as it can under load. The removal used to be cut off after 5 seconds, leaving the container `Exited` until you removed it by hand. Sandcastle still waits at most 5 seconds before exiting, then hands the removal to a detached `podman rm` that finishes in the background.
+- af3ead9: `cursor()`, `opencode()` and `copilot()` now pass the prompt to the agent on stdin, as `claudeCode()`, `codex()` and `pi()` already do. A prompt on the command line failed before the agent started when it was too large (OpenCode's `spawn E2BIG` past 128 KiB, and a 120 KiB limit on Cursor and Copilot, now gone), and on Windows with `noSandbox()` whenever it had a newline, because npm's `.cmd` shims run under cmd.exe.
+- c0bfa41: When a reused worktree can't be fast-forwarded from `origin`, Sandcastle now says why. A fetch that fails on the network, on authentication or on a bad remote URL is a warning that carries git's error and says the worktree may be behind `origin/<branch>`. So is a branch that has diverged from `origin`. A repo with no `origin`, and a branch not pushed yet, stay plain log lines, each saying which it was. The worktree is still reused as before, so offline runs keep working.
+- 7df06e4: With the merge-to-head branch strategy, `RunResult.commits` lists only the agent's commits, even when the host's branch gains commits while the agent runs. It used to also list those host commits and the merge commit.
+- c0e51d5: Editor hover text is shorter: each export's TSDoc is now a one-line summary plus a link to its entry in the Sandcastle reference on aihero.dev.
+
 ## 0.19.0
 
 ### Minor Changes
